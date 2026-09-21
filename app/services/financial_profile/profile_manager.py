@@ -162,7 +162,75 @@ def create_financial_profile(
 
     db.commit()
     db.refresh(profile)
+
+    # ---------------------------------------------------------------
+    # Budget warning alerts
+    # ---------------------------------------------------------------
+    _check_budget_warnings(db, user_id=user_id, profile=profile)
+
     return profile
+
+
+def _check_budget_warnings(
+    db: Session,
+    *,
+    user_id: UUID,
+    profile: FinancialProfile,
+) -> None:
+    """Evaluate the new profile and fire budget-warning alerts as needed.
+
+    Thresholds:
+        - Emergency buffer < 1 month  → critical
+        - Emergency buffer < 3 months → warning
+        - Negative free cash flow     → critical
+        - Savings rate < 10%          → warning
+    """
+    from app.services.alert import trigger_budget_warning_alert
+
+    if profile.emergency_buffer_months < Decimal("1"):
+        trigger_budget_warning_alert(
+            db,
+            user_id=user_id,
+            message=(
+                "Your emergency fund covers less than 1 month of expenses. "
+                "Consider building your emergency fund before making purchases."
+            ),
+            severity="critical",
+        )
+    elif profile.emergency_buffer_months < Decimal("3"):
+        trigger_budget_warning_alert(
+            db,
+            user_id=user_id,
+            message=(
+                f"Your emergency fund covers "
+                f"{profile.emergency_buffer_months:.1f} months. "
+                "Financial experts recommend 3\u20136 months of expenses."
+            ),
+            severity="warning",
+        )
+
+    if profile.monthly_free_cash_flow < Decimal("0"):
+        trigger_budget_warning_alert(
+            db,
+            user_id=user_id,
+            message=(
+                "Your monthly expenses exceed your income. "
+                "Review your recurring commitments and fixed expenses."
+            ),
+            severity="critical",
+        )
+
+    if Decimal("0") <= profile.monthly_savings_rate < Decimal("0.10"):
+        trigger_budget_warning_alert(
+            db,
+            user_id=user_id,
+            message=(
+                f"Your savings rate is "
+                f"{profile.monthly_savings_rate * 100:.1f}%, "
+                "below the recommended minimum of 10%."
+            ),
+            severity="warning",
+        )
 
 
 def get_current_profile(db: Session, user_id: UUID) -> FinancialProfile | None:

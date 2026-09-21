@@ -12,8 +12,9 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.dependencies import get_db
+from app.dependencies import get_current_user, get_db, enforce_ownership
 from app.models.recurring_commitment import RecurringCommitment
+from app.models.user import User
 from app.schemas.recurring_commitment import (
     RecurringCommitmentCreate,
     RecurringCommitmentResponse,
@@ -78,8 +79,10 @@ def create_commitment(
     user_id: UUID,
     payload: RecurringCommitmentCreate,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ) -> RecurringCommitment:
     """Create a new recurring commitment with computed monthly equivalent."""
+    enforce_ownership(path_user_id=user_id, current_user=current_user)
     monthly_eq = _compute_monthly_equivalent(payload.amount, payload.frequency)
     commitment = RecurringCommitment(
         **payload.model_dump(),
@@ -96,8 +99,10 @@ def create_commitment(
 def list_active_commitments(
     user_id: UUID,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ) -> list[RecurringCommitment]:
     """List all active recurring commitments for a user."""
+    enforce_ownership(path_user_id=user_id, current_user=current_user)
     stmt = (
         select(RecurringCommitment)
         .where(
@@ -115,11 +120,13 @@ def update_commitment(
     commitment_id: UUID,
     payload: RecurringCommitmentUpdate,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ) -> RecurringCommitment:
     """Partially update a recurring commitment.
 
     If amount or frequency change, monthly_equivalent is recomputed.
     """
+    enforce_ownership(path_user_id=user_id, current_user=current_user)
     commitment = _get_commitment_or_404(db, user_id, commitment_id)
     update_data = payload.model_dump(exclude_unset=True)
 
@@ -145,8 +152,10 @@ def delete_commitment(
     user_id: UUID,
     commitment_id: UUID,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ) -> RecurringCommitment:
     """Soft-delete a recurring commitment by setting is_active to False."""
+    enforce_ownership(path_user_id=user_id, current_user=current_user)
     commitment = _get_commitment_or_404(db, user_id, commitment_id)
     commitment.is_active = False
     db.commit()

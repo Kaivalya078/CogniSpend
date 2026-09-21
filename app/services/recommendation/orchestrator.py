@@ -210,6 +210,29 @@ def generate_recommendation(
     db.commit()
     db.refresh(recommendation)
 
+    # 9. Check for verdict change vs previous recommendation
+    prev_rec = db.scalars(
+        select(Recommendation)
+        .where(
+            Recommendation.purchase_item_id == purchase_item_id,
+            Recommendation.id != recommendation.id,
+        )
+        .order_by(Recommendation.created_at.desc())
+        .limit(1)
+    ).first()
+    if prev_rec is not None and prev_rec.verdict != verdict:
+        from app.services.alert import trigger_verdict_change_alert
+
+        trigger_verdict_change_alert(
+            db,
+            user_id=user_id,
+            purchase_item_id=purchase_item_id,
+            recommendation_id=recommendation.id,
+            item_name=purchase_item.name,
+            old_verdict=prev_rec.verdict,
+            new_verdict=verdict,
+        )
+
     return output
 
 

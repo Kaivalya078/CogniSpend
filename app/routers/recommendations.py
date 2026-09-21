@@ -10,9 +10,10 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.dependencies import get_db
+from app.dependencies import enforce_ownership, get_current_user, get_db
 from app.models.recommendation import Recommendation
 from app.models.purchase_item import PurchaseItem
+from app.models.user import User
 from app.schemas.recommendation import RecommendationResponse
 from app.services.recommendation.orchestrator import generate_recommendation
 
@@ -49,6 +50,7 @@ def create_recommendation(
     user_id: UUID,
     purchase_id: UUID,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ) -> Recommendation:
     """Generate a new purchase recommendation via the scoring orchestrator.
 
@@ -56,6 +58,7 @@ def create_recommendation(
     goals, and price history, then runs the scoring pipeline to produce
     a holistic buy/wait/skip recommendation.
     """
+    enforce_ownership(path_user_id=user_id, current_user=current_user)
     try:
         generate_recommendation(
             db, user_id=user_id, purchase_item_id=purchase_id
@@ -86,8 +89,10 @@ def list_item_recommendations(
     user_id: UUID,
     purchase_id: UUID,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ) -> list[Recommendation]:
     """List the recommendation history for a specific purchase item."""
+    enforce_ownership(path_user_id=user_id, current_user=current_user)
     stmt = (
         select(Recommendation)
         .where(
@@ -106,12 +111,14 @@ def list_item_recommendations(
 def latest_recommendations(
     user_id: UUID,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ) -> list[Recommendation]:
     """Return the most recent recommendation for each active purchase item.
 
     Uses a correlated subquery to select only the latest recommendation
     per purchase item where the item is still active.
     """
+    enforce_ownership(path_user_id=user_id, current_user=current_user)
     # Subquery: latest recommendation id per purchase item
     latest_subq = (
         select(
@@ -151,6 +158,13 @@ def latest_recommendations(
 def get_recommendation(
     recommendation_id: UUID,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ) -> Recommendation:
-    """Retrieve the full detail of a single recommendation."""
-    return _get_recommendation_or_404(db, recommendation_id)
+    """Retrieve the full detail of a single recommendation.
+
+    The recommendation's ``user_id`` is verified against the authenticated
+    user to enforce ownership.
+    """
+    rec = _get_recommendation_or_404(db, recommendation_id)
+    enforce_ownership(path_user_id=rec.user_id, current_user=current_user)
+    return rec

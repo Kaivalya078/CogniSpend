@@ -11,8 +11,9 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
-from app.dependencies import get_db
+from app.dependencies import get_current_user, get_db, enforce_ownership
 from app.models.purchase_item import PurchaseItem
+from app.models.user import User
 from app.schemas.purchase_item import (
     PurchaseItemCreate,
     PurchaseItemResponse,
@@ -67,8 +68,10 @@ def create_purchase(
     user_id: UUID,
     payload: PurchaseItemCreate,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ) -> PurchaseItem:
     """Create a new purchase item the user is considering."""
+    enforce_ownership(path_user_id=user_id, current_user=current_user)
     item = PurchaseItem(**payload.model_dump(), user_id=user_id)
     db.add(item)
     db.commit()
@@ -82,8 +85,10 @@ def list_purchases(
     is_active: bool | None = Query(None, description="Filter by active status"),
     category: str | None = Query(None, description="Filter by category"),
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ) -> list[PurchaseItem]:
     """List purchase items with optional filters."""
+    enforce_ownership(path_user_id=user_id, current_user=current_user)
     stmt = select(PurchaseItem).where(PurchaseItem.user_id == user_id)
 
     if is_active is not None:
@@ -100,8 +105,10 @@ def get_purchase(
     user_id: UUID,
     purchase_id: UUID,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ) -> PurchaseItem:
     """Retrieve a single purchase item including its price-snapshot history."""
+    enforce_ownership(path_user_id=user_id, current_user=current_user)
     return _get_purchase_or_404(db, user_id, purchase_id, load_snapshots=True)
 
 
@@ -111,8 +118,10 @@ def update_purchase(
     purchase_id: UUID,
     payload: PurchaseItemUpdate,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ) -> PurchaseItem:
     """Partially update a purchase item."""
+    enforce_ownership(path_user_id=user_id, current_user=current_user)
     item = _get_purchase_or_404(db, user_id, purchase_id)
     update_data = payload.model_dump(exclude_unset=True)
     for field, value in update_data.items():
@@ -127,8 +136,10 @@ def delete_purchase(
     user_id: UUID,
     purchase_id: UUID,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ) -> PurchaseItem:
     """Soft-delete a purchase item by setting is_active to False."""
+    enforce_ownership(path_user_id=user_id, current_user=current_user)
     item = _get_purchase_or_404(db, user_id, purchase_id)
     item.is_active = False
     db.commit()

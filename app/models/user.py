@@ -39,6 +39,12 @@ class User(Base):
         default="INR",
         comment="ISO 4217 currency code",
     )
+    password_hash: Mapped[str | None] = mapped_column(
+        String(255),
+        nullable=True,
+        default=None,
+        comment="bcrypt hash; NULL for legacy users who have not set a password",
+    )
     created_at: Mapped[datetime] = mapped_column(
         nullable=False,
         server_default=func.now(),
@@ -78,6 +84,12 @@ class User(Base):
     )
     recommendations: Mapped[list["Recommendation"]] = relationship(
         "Recommendation",
+        back_populates="user",
+        cascade="all, delete-orphan",
+        lazy="selectin",
+    )
+    alerts: Mapped[list["Alert"]] = relationship(
+        "Alert",
         back_populates="user",
         cascade="all, delete-orphan",
         lazy="selectin",

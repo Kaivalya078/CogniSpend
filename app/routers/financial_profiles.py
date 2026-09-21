@@ -10,7 +10,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.dependencies import get_db
+from app.dependencies import get_current_user, get_db, enforce_ownership
+from app.models.user import User
 from app.models.financial_profile import FinancialProfile
 from app.schemas.financial_profile import (
     FinancialProfileCreate,
@@ -33,12 +34,14 @@ def create_profile(
     user_id: UUID,
     payload: FinancialProfileCreate,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ) -> FinancialProfile:
     """Create a new financial-profile snapshot for the user.
 
     Delegates to the profile_manager service which handles deactivation of
     any previous active snapshot before persisting the new one.
     """
+    enforce_ownership(path_user_id=user_id, current_user=current_user)
     profile = create_financial_profile(db, user_id=user_id, data=payload)
     return profile
 
@@ -47,8 +50,10 @@ def create_profile(
 def get_current_profile(
     user_id: UUID,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ) -> FinancialProfile:
     """Return the currently active financial-profile snapshot."""
+    enforce_ownership(path_user_id=user_id, current_user=current_user)
     stmt = (
         select(FinancialProfile)
         .where(
@@ -73,8 +78,10 @@ def list_profile_history(
     skip: int = Query(0, ge=0, description="Number of records to skip"),
     limit: int = Query(20, ge=1, le=100, description="Max records to return"),
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ) -> list[FinancialProfile]:
     """List historical financial-profile snapshots, newest first."""
+    enforce_ownership(path_user_id=user_id, current_user=current_user)
     stmt = (
         select(FinancialProfile)
         .where(FinancialProfile.user_id == user_id)
@@ -90,8 +97,10 @@ def get_profile(
     user_id: UUID,
     profile_id: UUID,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ) -> FinancialProfile:
     """Retrieve a specific financial-profile snapshot."""
+    enforce_ownership(path_user_id=user_id, current_user=current_user)
     stmt = select(FinancialProfile).where(
         FinancialProfile.id == profile_id,
         FinancialProfile.user_id == user_id,

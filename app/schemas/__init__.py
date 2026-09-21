@@ -1,5 +1,16 @@
 """Pydantic v2 schemas for the CogniSpend API."""
 
+from app.schemas.alert import AlertCreate, AlertResponse, AlertUpdate
+from app.schemas.decision import DecisionRequest, DecisionResponse
+
+from app.schemas.auth import (
+
+    LoginRequest,
+    RegisterRequest,
+    SetPasswordRequest,
+    TokenRefreshRequest,
+    TokenResponse,
+)
 from app.schemas.analytics import (
     AffordabilityItemResponse,
     AffordabilitySummaryResponse,
@@ -33,6 +44,19 @@ from app.schemas.savings_goal import (
 from app.schemas.user import UserCreate, UserResponse, UserUpdate
 
 __all__ = [
+    # Alert
+    "AlertCreate",
+    "AlertUpdate",
+    "AlertResponse",
+    # Decision
+    "DecisionRequest",
+    "DecisionResponse",
+    # Auth
+    "RegisterRequest",
+    "LoginRequest",
+    "TokenResponse",
+    "TokenRefreshRequest",
+    "SetPasswordRequest",
     # User
     "UserCreate",
     "UserUpdate",

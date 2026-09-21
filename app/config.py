@@ -28,6 +28,12 @@ class Settings(BaseSettings):
     # Scoring model
     scoring_model_version: str = "v1.0.0"
 
+    # Authentication
+    secret_key: str = "change-me-to-a-random-secret-in-production"
+    jwt_algorithm: str = "HS256"
+    access_token_expire_minutes: int = 30
+    refresh_token_expire_days: int = 7
+
     @property
     def is_production(self) -> bool:
         return self.app_env == "production"

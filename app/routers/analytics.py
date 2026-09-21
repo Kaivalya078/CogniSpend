@@ -10,7 +10,8 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.dependencies import get_db
+from app.dependencies import get_current_user, get_db, enforce_ownership
+from app.models.user import User
 from app.schemas.analytics import (
     AffordabilitySummaryResponse,
     PriceTrendResponse,
@@ -35,12 +36,14 @@ router = APIRouter(
 def affordability_summary(
     user_id: UUID,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ) -> AffordabilitySummaryResponse:
     """Return affordability ratios for all active purchase items.
 
     Each ratio expresses the item's price relative to the user's
     disposable income, total savings goals, and commitment burden.
     """
+    enforce_ownership(path_user_id=user_id, current_user=current_user)
     result = compute_affordability_summary(db, user_id=user_id)
     if result is None:
         raise HTTPException(
@@ -57,6 +60,7 @@ def affordability_summary(
 def spending_summary(
     user_id: UUID,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ) -> SpendingSummaryResponse:
     """Return high-level spending metrics.
 
@@ -64,6 +68,7 @@ def spending_summary(
     trend indicators derived from the user's financial profile and
     commitment history.
     """
+    enforce_ownership(path_user_id=user_id, current_user=current_user)
     result = compute_spending_summary(db, user_id=user_id)
     if result is None:
         raise HTTPException(
@@ -81,12 +86,14 @@ def price_trend(
     user_id: UUID,
     purchase_id: UUID,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ) -> PriceTrendResponse:
     """Return price-trend analysis for a specific purchase item.
 
     Aggregates price snapshots into a time series and computes
     directional indicators (rising / falling / stable).
     """
+    enforce_ownership(path_user_id=user_id, current_user=current_user)
     result = compute_price_trend(
         db, user_id=user_id, purchase_id=purchase_id
     )
